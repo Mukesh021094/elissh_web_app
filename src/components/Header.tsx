@@ -10,37 +10,51 @@ export const Header = () => {
   const [cartCount, setCartCount] = useState(0);
   const [wishlistCount, setWishlistCount] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
+  const [showMobileSearch, setShowMobileSearch] = useState(false);
   const [showCategoryPopup, setShowCategoryPopup] = useState(false);
   const { user, logout } = useAuth();
   const navigate = useNavigate();
 
   const fetchCounts = async () => {
-    if (!user) {
-      setCartCount(0);
-      setWishlistCount(0);
-      return;
-    }
-
     try {
       const token = localStorage.getItem('token');
-      if (!token) return;
+      console.log('Fetching counts, token:', !!token);
+      
+      if (!token) {
+        // Guest user - get count from localStorage
+        const guestCart = JSON.parse(localStorage.getItem('guestCart') || '[]');
+        const guestCartCount = guestCart.reduce((total, item) => total + item.quantity, 0);
+        setCartCount(guestCartCount);
+        setWishlistCount(0);
+        console.log('Guest counts:', { cart: guestCartCount, wishlist: 0 });
+        return;
+      }
 
+      // Logged in user - fetch from API
       // Fetch cart count
-      const cartResponse = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:/api'}/cart`, {
+      const cartResponse = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/cart`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       const cartData = await cartResponse.json();
       if (cartData.success) {
         setCartCount(cartData.cart.totalItems || 0);
+        console.log('Cart count:', cartData.cart.totalItems || 0);
       }
 
       // Fetch wishlist count
-      const wishlistResponse = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:/api'}/wishlist`, {
+      const wishlistResponse = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/wishlist`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       const wishlistData = await wishlistResponse.json();
+      console.log('Wishlist API response:', wishlistData);
+      console.log('Wishlist object:', wishlistData.wishlist);
+      console.log('Wishlist items:', wishlistData.wishlist?.items);
       if (wishlistData.success) {
-        setWishlistCount(wishlistData.wishlist.items?.length || 0);
+        const items = wishlistData.wishlist?.items || [];
+        const count = Array.isArray(items) ? items.length : 0;
+        setWishlistCount(count);
+        console.log('Wishlist items array:', items);
+        console.log('Wishlist count:', count);
       }
     } catch (error) {
       console.error('Failed to fetch counts:', error);
@@ -52,8 +66,14 @@ export const Header = () => {
   }, [user]);
 
   useEffect(() => {
-    const handleCartUpdate = () => fetchCounts();
-    const handleWishlistUpdate = () => fetchCounts();
+    const handleCartUpdate = () => {
+      console.log('Cart update event received');
+      fetchCounts();
+    };
+    const handleWishlistUpdate = () => {
+      console.log('Wishlist update event received');
+      fetchCounts();
+    };
 
     window.addEventListener('cartUpdated', handleCartUpdate);
     window.addEventListener('wishlistUpdated', handleWishlistUpdate);
@@ -62,7 +82,7 @@ export const Header = () => {
       window.removeEventListener('cartUpdated', handleCartUpdate);
       window.removeEventListener('wishlistUpdated', handleWishlistUpdate);
     };
-  }, [user]);
+  }, []);
 
   const categories = [
     { name: 'Makeup', path: '/category/makeup', icon: Palette },
@@ -90,15 +110,22 @@ export const Header = () => {
     e.preventDefault();
     if (searchQuery.trim()) {
       navigate(`/search?q=${encodeURIComponent(searchQuery.trim())}`);
+      setShowMobileSearch(false);
+    }
+  };
+
+  const handleMobileSearch = () => {
+    if (searchQuery.trim()) {
+      navigate(`/search?q=${encodeURIComponent(searchQuery.trim())}`);
+      setShowMobileSearch(false);
+    } else {
+      setShowMobileSearch(true);
     }
   };
 
   return (
     <>
-      {/* Promotional Bar - Not Sticky */}
-      <div className="bg-gradient-primary text-primary-foreground py-2 px-4 text-center text-sm font-medium">
-        🎉 Eid Sale: Up to 50% Off + Free Gift on Orders Over 200 AED | Cash on Delivery Available
-      </div>
+
 
       {/* Main Header - Sticky */}
       <header className="fixed top-0 left-0 right-0 z-50 bg-background/98 border-b border-border shadow-elevated backdrop-blur-md">
@@ -137,7 +164,7 @@ export const Header = () => {
             {/* Mobile Actions - Only essential items */}
             <div className="flex items-center gap-2 lg:gap-4">
               {/* Search Icon - Mobile */}
-              <Button variant="ghost" size="icon" className="lg:hidden touch-target hover:bg-secondary/80" onClick={() => navigate('/search')}>
+              <Button variant="ghost" size="icon" className="lg:hidden touch-target hover:bg-secondary/80" onClick={handleMobileSearch}>
                 <Search className="h-4 w-4" />
               </Button>
 
@@ -284,6 +311,46 @@ export const Header = () => {
                 );
               })}
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Mobile Search Modal */}
+      {showMobileSearch && (
+        <div 
+          className="lg:hidden fixed inset-0 z-[60] bg-black/50 flex items-start justify-center pt-20 p-4"
+          onClick={() => setShowMobileSearch(false)}
+        >
+          <div 
+            className="w-full max-w-md bg-background rounded-2xl p-4 shadow-elevated border border-border/50"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-lg font-bold text-foreground">Search Products</h2>
+              <button 
+                onClick={() => setShowMobileSearch(false)}
+                className="p-1 hover:bg-muted rounded-full transition-colors"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            
+            <form onSubmit={handleSearch} className="space-y-4">
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                <Input
+                  type="search"
+                  placeholder="Search for products, brands, or categories..."
+                  className="pl-10 pr-4 py-3 rounded-lg border-2 focus:border-primary"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  autoFocus
+                />
+              </div>
+              <Button type="submit" className="w-full" disabled={!searchQuery.trim()}>
+                Search
+              </Button>
+            </form>
           </div>
         </div>
       )}

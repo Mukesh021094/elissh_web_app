@@ -1,0 +1,38 @@
+/* Add to your global CSS file (index.css or App.css) */
+
+/* Smooth scrolling for carousels */
+.touch-scroll {
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Hide scrollbar but keep functionality */
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+
+/* Smooth carousel transitions */
+.carousel-container {
+  scroll-behavior: smooth;
+}
+
+.carousel-container .flex {
+  transition: transform 0.5s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}
+
+/* Remove snap scrolling for smoother experience */
+.carousel-container .flex > * {
+  scroll-snap-align: none;
+}
+
+/* Smooth touch scrolling on mobile */
+@media (max-width: 640px) {
+  .carousel-container .flex {
+    transition: transform 0.3s ease-out;
+  }
+}

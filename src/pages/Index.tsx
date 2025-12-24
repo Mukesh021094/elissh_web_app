@@ -90,7 +90,7 @@ const Index = () => {
         <h2 className="text-3xl font-bold text-foreground mb-8 text-center">
           Shop by Category
         </h2>
-        <div className="grid grid-cols-2 lg:grid-cols-5 gap-4 lg:gap-6">
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-4 lg:gap-6 justify-items-center">
           {[
             { title: "Makeup", image: makeupImage, itemCount: 1250 },
             { title: "Skincare", image: skincareImage, itemCount: 890 },
@@ -99,9 +99,6 @@ const Index = () => {
             { title: "Tools", image: makeupImage, itemCount: 234 },
             { title: "Lips", image: makeupImage, itemCount: 456 },
             { title: "Eyes", image: makeupImage, itemCount: 389 },
-            { title: "Face", image: skincareImage, itemCount: 678 },
-            { title: "Nails", image: makeupImage, itemCount: 156 },
-            { title: "Gifts", image: fragranceImage, itemCount: 234 },
           ].map((category) => (
             <CategoryCard key={category.title} {...category} />
           ))}

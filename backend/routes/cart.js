@@ -1,14 +1,27 @@
 import express from 'express';
 import Cart from '../models/Cart.js';
 import Product from '../models/Product.js';
-import { protect } from '../middleware/auth.js';
+import { protect, optionalAuth } from '../middleware/auth.js';
 
 const router = express.Router();
 
-// Get user's cart
-router.get('/', protect, async (req, res) => {
+// Get user's cart (works for both logged in and guest users)
+router.get('/', optionalAuth, async (req, res) => {
   try {
     console.log('=== GET CART REQUEST ===');
+    
+    // For guest users, return empty cart
+    if (!req.user) {
+      return res.json({
+        success: true,
+        cart: {
+          items: [],
+          totalItems: 0,
+          totalPrice: 0
+        }
+      });
+    }
+    
     console.log('User ID:', req.user.id);
     
     let cart = await Cart.findOne({ where: { userId: req.user.id } });
@@ -92,11 +105,11 @@ router.get('/', protect, async (req, res) => {
   }
 });
 
-// Add item to cart
-router.post('/add', protect, async (req, res) => {
+// Add item to cart (works for both logged in and guest users)
+router.post('/add', optionalAuth, async (req, res) => {
   try {
     console.log('=== CART ADD REQUEST ===');
-    console.log('User ID:', req.user.id);
+    console.log('User ID:', req.user?.id || 'Guest');
     console.log('Request body:', req.body);
     
     const { productId, quantity = 1, variant } = req.body;
@@ -119,7 +132,16 @@ router.post('/add', protect, async (req, res) => {
       return res.status(400).json({ success: false, message: 'Insufficient stock' });
     }
 
-    // Find or create cart
+    // For guest users, just return success (frontend handles localStorage)
+    if (!req.user) {
+      return res.json({
+        success: true,
+        message: 'Item added to cart successfully',
+        itemCount: 1 // Frontend will calculate actual count
+      });
+    }
+
+    // For logged in users, handle database cart
     let cart = await Cart.findOne({ where: { userId: req.user.id } });
     
     if (!cart) {
@@ -203,10 +225,18 @@ router.post('/add', protect, async (req, res) => {
 });
 
 // Update cart item quantity
-router.put('/update/:itemId', protect, async (req, res) => {
+router.put('/update/:itemId', optionalAuth, async (req, res) => {
   try {
     const { quantity } = req.body;
     const { itemId } = req.params;
+
+    // For guest users, just return success (frontend handles localStorage)
+    if (!req.user) {
+      return res.json({
+        success: true,
+        message: 'Item quantity updated successfully'
+      });
+    }
 
     const cart = await Cart.findOne({ where: { userId: req.user.id } });
     if (!cart) {
@@ -252,9 +282,17 @@ router.put('/update/:itemId', protect, async (req, res) => {
 });
 
 // Remove item from cart
-router.delete('/remove/:itemId', protect, async (req, res) => {
+router.delete('/remove/:itemId', optionalAuth, async (req, res) => {
   try {
     const { itemId } = req.params;
+
+    // For guest users, just return success (frontend handles localStorage)
+    if (!req.user) {
+      return res.json({
+        success: true,
+        message: 'Item removed successfully'
+      });
+    }
 
     const cart = await Cart.findOne({ where: { userId: req.user.id } });
     if (!cart) {
@@ -286,6 +324,90 @@ router.delete('/remove/:itemId', protect, async (req, res) => {
     });
   } catch (error) {
     res.status(500).json({ message: error.message });
+  }
+});
+
+// Merge guest cart with user cart after login
+router.post('/merge', protect, async (req, res) => {
+  try {
+    console.log('=== MERGE CART REQUEST ===');
+    console.log('User ID:', req.user.id);
+    
+    const { guestCartItems } = req.body;
+    
+    if (!guestCartItems || !Array.isArray(guestCartItems)) {
+      return res.status(400).json({ success: false, message: 'Guest cart items required' });
+    }
+
+    // Find or create user cart
+    let cart = await Cart.findOne({ where: { userId: req.user.id } });
+    
+    if (!cart) {
+      cart = await Cart.create({ 
+        userId: req.user.id, 
+        items: [],
+        totalItems: 0,
+        totalPrice: 0
+      });
+    }
+
+    let items = Array.isArray(cart.items) ? [...cart.items] : [];
+
+    // Merge guest cart items
+    for (const guestItem of guestCartItems) {
+      const existingItemIndex = items.findIndex(item => 
+        item.productId === parseInt(guestItem.id)
+      );
+
+      if (existingItemIndex > -1) {
+        // Update existing item quantity
+        items[existingItemIndex].quantity += guestItem.quantity;
+      } else {
+        // Add new item
+        items.push({
+          productId: parseInt(guestItem.id),
+          quantity: guestItem.quantity,
+          variant: null,
+          addedAt: new Date().toISOString()
+        });
+      }
+    }
+
+    // Calculate totals
+    let totalPrice = 0;
+    let totalItems = 0;
+    
+    for (const item of items) {
+      const product = await Product.findByPk(item.productId);
+      if (product) {
+        totalPrice += parseFloat(product.price) * item.quantity;
+        totalItems += item.quantity;
+      }
+    }
+
+    // Update cart
+    await cart.update({
+      items: items,
+      totalItems: totalItems,
+      totalPrice: totalPrice
+    });
+
+    console.log('Cart merged successfully');
+    
+    res.json({
+      success: true,
+      message: 'Guest cart merged successfully',
+      itemCount: totalItems
+    });
+    
+  } catch (error) {
+    console.error('=== MERGE CART ERROR ===');
+    console.error('Error details:', error);
+    res.status(500).json({ 
+      success: false, 
+      message: 'Failed to merge cart',
+      error: error.message 
+    });
   }
 });
 

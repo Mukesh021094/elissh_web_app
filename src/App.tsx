@@ -8,6 +8,7 @@ import { AuthProvider } from "@/contexts/AuthContext";
 import DynamicIndex from "./pages/DynamicIndex";
 import DynamicCategoryPage from "./pages/DynamicCategoryPage";
 import BrandsPage from "./pages/BrandsPage";
+import BrandProductsPage from "./pages/BrandProductsPage";
 import DynamicSalePage from "./pages/DynamicSalePage";
 import CartPage from "./pages/CartPage";
 import DynamicProductDetailPage from "./pages/DynamicProductDetailPage";
@@ -58,6 +59,7 @@ const App = () => (
             <Route path="/" element={<DynamicIndex />} />
             <Route path="/category/:category" element={<DynamicCategoryPage />} />
             <Route path="/brands" element={<BrandsPage />} />
+            <Route path="/brands/:brandName" element={<BrandProductsPage />} />
             <Route path="/sale" element={<DynamicSalePage />} />
             <Route path="/cart" element={<CartPage />} />
             <Route path="/product/:id" element={<DynamicProductDetailPage />} />

@@ -16,12 +16,17 @@ const CartPage = () => {
     const fetchCart = async () => {
       try {
         const token = localStorage.getItem('token');
+        
         if (!token) {
-          navigate('/login');
+          // Guest user - load from localStorage
+          const guestCart = JSON.parse(localStorage.getItem('guestCart') || '[]');
+          setCartItems(guestCart);
+          setLoading(false);
           return;
         }
-
-        const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:/api'}/cart`, {
+        
+        // Logged in user - fetch from API
+        const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/cart`, {
           headers: {
             'Authorization': `Bearer ${token}`
           }
@@ -35,7 +40,7 @@ const CartPage = () => {
             brand: item.product.brand,
             price: parseFloat(item.product.price),
             quantity: item.quantity,
-            image: item.product.images?.[0]?.url || '/images/placeholder.jpg'
+            image: item.product.images?.[0] ? `${import.meta.env.VITE_API_URL?.replace('/api', '') || 'https://elissh.com'}${item.product.images[0]}` : '/images/placeholder.jpg'
           }));
           setCartItems(items);
         }
@@ -47,12 +52,39 @@ const CartPage = () => {
     };
 
     fetchCart();
-  }, [navigate]);
+  }, []);
 
   const updateQuantity = async (productId, newQuantity) => {
     try {
+      console.log('Updating quantity:', { productId, newQuantity });
       const token = localStorage.getItem('token');
-      const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:/api'}/cart/update/${productId}`, {
+      
+      if (!token) {
+        // Guest user - update localStorage immediately
+        const guestCart = JSON.parse(localStorage.getItem('guestCart') || '[]');
+        console.log('Current guest cart:', guestCart);
+        
+        const updatedCart = guestCart.map(item => 
+          item.id === productId 
+            ? { ...item, quantity: newQuantity }
+            : item
+        ).filter(item => item.quantity > 0);
+        
+        console.log('Updated guest cart:', updatedCart);
+        
+        // Update localStorage first
+        localStorage.setItem('guestCart', JSON.stringify(updatedCart));
+        
+        // Then update state
+        setCartItems(updatedCart);
+        
+        // Trigger header update
+        window.dispatchEvent(new CustomEvent('cartUpdated'));
+        return;
+      }
+      
+      // Logged in user - use API
+      const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/cart/update/${productId}`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -79,7 +111,20 @@ const CartPage = () => {
   const removeItem = async (productId) => {
     try {
       const token = localStorage.getItem('token');
-      const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:/api'}/cart/remove/${productId}`, {
+      
+      if (!token) {
+        // Guest user - update localStorage
+        const guestCart = JSON.parse(localStorage.getItem('guestCart') || '[]');
+        const updatedCart = guestCart.filter(item => item.id !== productId);
+        
+        localStorage.setItem('guestCart', JSON.stringify(updatedCart));
+        setCartItems(updatedCart);
+        window.dispatchEvent(new CustomEvent('cartUpdated'));
+        return;
+      }
+      
+      // Logged in user - use API
+      const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/cart/remove/${productId}`, {
         method: 'DELETE',
         headers: {
           'Authorization': `Bearer ${token}`
@@ -134,7 +179,12 @@ const CartPage = () => {
   };
 
   const handleCheckout = () => {
-    navigate('/checkout');
+    const token = localStorage.getItem('token');
+    if (!token) {
+      navigate('/login?redirect=/checkout');
+    } else {
+      navigate('/checkout');
+    }
   };
 
   return (

@@ -22,6 +22,7 @@ import walletRoutes from './routes/wallet.js';
 import paymentRoutes from './routes/payments.js';
 import seoRoutes from './routes/seo.js';
 import sitemapRoutes from './routes/sitemap.js';
+import brandRoutes from './routes/brands.js';
 
 dotenv.config();
 
@@ -93,6 +94,7 @@ app.use('/api/wallet', walletRoutes);
 app.use('/api/payments', paymentRoutes);
 app.use('/api/seo', seoRoutes);
 app.use('/api/sitemap', sitemapRoutes);
+app.use('/api/brands', brandRoutes);
 
 // Health check
 app.get('/api/health', (req, res) => {

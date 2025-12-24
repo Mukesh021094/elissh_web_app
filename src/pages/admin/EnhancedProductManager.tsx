@@ -11,6 +11,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Plus, Edit, Trash2, Package, Search, Star, Upload, X } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import api from '@/lib/api';
+import { getImageUrl } from '@/lib/imageUtils';
 
 const EnhancedProductManager = () => {
   const [products, setProducts] = useState([]);
@@ -44,6 +45,7 @@ const EnhancedProductManager = () => {
     isFeatured: false,
     isOnSale: false,
     images: [],
+    videos: [],
     metaTitle: '',
     metaDescription: '',
     seoKeywords: '',
@@ -65,7 +67,7 @@ const EnhancedProductManager = () => {
   const [newIngredient, setNewIngredient] = useState('');
   const [newBenefit, setNewBenefit] = useState('');
   const [selectedVariantType, setSelectedVariantType] = useState('colors');
-  const [newVariant, setNewVariant] = useState({ name: '', value: '' });
+  const [newVariant, setNewVariant] = useState({ name: '', value: '', image: '' });
   const { toast } = useToast();
 
   useEffect(() => {
@@ -123,6 +125,7 @@ const EnhancedProductManager = () => {
         deliveryDays: parseInt(formData.deliveryDays),
         categoryId: parseInt(formData.categoryId),
         images: formData.images,
+        videos: formData.videos,
         ingredients: formData.ingredients,
         benefits: formData.benefits,
         variants: formData.variants,
@@ -197,6 +200,7 @@ const EnhancedProductManager = () => {
       isFeatured: product.isFeatured,
       isOnSale: product.isOnSale,
       images: Array.isArray(product.images) ? product.images : [],
+      videos: Array.isArray(product.videos) ? product.videos : [],
       metaTitle: product.metaTitle || '',
       metaDescription: product.metaDescription || '',
       seoKeywords: Array.isArray(product.seoKeywords) ? product.seoKeywords.join(', ') : '',
@@ -260,6 +264,7 @@ const EnhancedProductManager = () => {
       isFeatured: false,
       isOnSale: false,
       images: [],
+      videos: [],
       metaTitle: '',
       metaDescription: '',
       seoKeywords: '',
@@ -320,13 +325,14 @@ const EnhancedProductManager = () => {
       const variant = {
         type: selectedVariantType,
         name: newVariant.name.trim(),
-        value: newVariant.value.trim()
+        value: newVariant.value.trim(),
+        image: newVariant.image || null
       };
       setFormData(prev => ({
         ...prev,
         variants: [...prev.variants, variant]
       }));
-      setNewVariant({ name: '', value: '' });
+      setNewVariant({ name: '', value: '', image: '' });
     }
   };
 
@@ -420,11 +426,120 @@ const EnhancedProductManager = () => {
     }
   };
 
+  const handleVideoUpload = async (e) => {
+    const files = Array.from(e.target.files);
+    if (files.length === 0) return;
+
+    const formDataUpload = new FormData();
+    files.forEach(file => {
+      formDataUpload.append('videos', file);
+    });
+
+    try {
+      const token = localStorage.getItem('token');
+      const response = await fetch(`${import.meta.env.VITE_API_URL}/upload/videos`, {
+        method: 'POST',
+        body: formDataUpload,
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+      
+      const data = await response.json();
+      
+      if (data.success) {
+        setFormData(prev => ({
+          ...prev,
+          videos: [...prev.videos, ...data.videoUrls]
+        }));
+        toast({ title: `${files.length} videos uploaded successfully!` });
+      } else {
+        throw new Error(data.message);
+      }
+    } catch (error) {
+      console.error('Video upload error:', error);
+      toast({ title: 'Failed to upload videos', variant: 'destructive' });
+    }
+  };
+
   const removeGalleryImage = (index) => {
     setFormData(prev => ({
       ...prev,
       images: prev.images.filter((_, i) => i !== index)
     }));
+  };
+
+  const removeVideo = (index) => {
+    setFormData(prev => ({
+      ...prev,
+      videos: prev.videos.filter((_, i) => i !== index)
+    }));
+  };
+
+  const handleVariantImageUpload = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    const formDataUpload = new FormData();
+    formDataUpload.append('image', file);
+    
+    try {
+      const token = localStorage.getItem('token');
+      const response = await fetch(`${import.meta.env.VITE_API_URL}/upload/image`, {
+        method: 'POST',
+        body: formDataUpload,
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+      
+      const data = await response.json();
+      
+      if (data.success) {
+        setNewVariant(prev => ({ ...prev, image: data.imageUrl }));
+        toast({ title: 'Variant image uploaded successfully!' });
+      } else {
+        throw new Error(data.message);
+      }
+    } catch (error) {
+      console.error('Variant image upload error:', error);
+      toast({ title: 'Failed to upload variant image', variant: 'destructive' });
+    }
+  };
+
+  const updateVariantImage = async (variantIndex, e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    const formDataUpload = new FormData();
+    formDataUpload.append('image', file);
+    
+    try {
+      const token = localStorage.getItem('token');
+      const response = await fetch(`${import.meta.env.VITE_API_URL}/upload/image`, {
+        method: 'POST',
+        body: formDataUpload,
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+      
+      const data = await response.json();
+      
+      if (data.success) {
+        setFormData(prev => {
+          const updatedVariants = [...prev.variants];
+          updatedVariants[variantIndex] = { ...updatedVariants[variantIndex], image: data.imageUrl };
+          return { ...prev, variants: updatedVariants };
+        });
+        toast({ title: 'Variant image updated successfully!' });
+      } else {
+        throw new Error(data.message);
+      }
+    } catch (error) {
+      console.error('Variant image update error:', error);
+      toast({ title: 'Failed to update variant image', variant: 'destructive' });
+    }
   };
 
   const filteredProducts = products.filter(product => {
@@ -688,6 +803,7 @@ const EnhancedProductManager = () => {
                       </SelectContent>
                     </Select>
                   </div>
+                  
                   <div className="grid grid-cols-2 gap-2">
                     <Input
                       placeholder="Name (e.g., Rose Gold) - ≤50 chars"
@@ -702,19 +818,82 @@ const EnhancedProductManager = () => {
                       maxLength={30}
                     />
                   </div>
-                  <Button type="button" onClick={addVariant} className="w-full">Add Variant</Button>
-                  <div className="flex flex-wrap gap-2">
-                    {formData.variants.map((variant, index) => (
-                      <Badge key={index} variant="secondary" className="flex items-center gap-2">
-                        {variant.type === 'colors' && variant.value.startsWith('#') && (
-                          <div 
-                            className="w-3 h-3 rounded-full border" 
-                            style={{ backgroundColor: variant.value }}
+                  
+                  <div>
+                    <Label htmlFor="variantImage">Variant Image (Optional)</Label>
+                    <div className="mt-2 flex items-center gap-4">
+                      <input
+                        type="file"
+                        id="variantImage"
+                        accept="image/*"
+                        onChange={handleVariantImageUpload}
+                        className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-accent file:text-accent-foreground hover:file:bg-accent/90"
+                      />
+                      {newVariant.image && (
+                        <div className="w-16 h-16 border rounded-lg overflow-hidden bg-gray-50">
+                          <img 
+                            src={getImageUrl(newVariant.image)}
+                            alt="Variant preview" 
+                            className="w-full h-full object-cover"
                           />
-                        )}
-                        <span>{variant.name}</span>
-                        <X className="h-3 w-3 cursor-pointer" onClick={() => removeVariant(index)} />
-                      </Badge>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                  
+                  <Button type="button" onClick={addVariant} className="w-full">Add Variant</Button>
+                  
+                  <div className="space-y-3">
+                    {formData.variants.map((variant, index) => (
+                      <div key={index} className="flex items-center gap-3 p-3 border rounded-lg">
+                        <div className="flex items-center gap-2 flex-1">
+                          {variant.type === 'colors' && variant.value.startsWith('#') && (
+                            <div 
+                              className="w-4 h-4 rounded-full border" 
+                              style={{ backgroundColor: variant.value }}
+                            />
+                          )}
+                          {variant.image && (
+                            <div className="w-8 h-8 border rounded overflow-hidden bg-gray-50">
+                              <img 
+                                src={getImageUrl(variant.image)}
+                                alt={variant.name} 
+                                className="w-full h-full object-cover"
+                              />
+                            </div>
+                          )}
+                          <div>
+                            <span className="font-medium">{variant.name}</span>
+                            <span className="text-sm text-muted-foreground ml-2">({variant.type})</span>
+                          </div>
+                        </div>
+                        
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={(e) => updateVariantImage(index, e)}
+                            className="hidden"
+                            id={`variant-image-${index}`}
+                          />
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => document.getElementById(`variant-image-${index}`).click()}
+                          >
+                            <Upload className="h-3 w-3" />
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="destructive"
+                            size="sm"
+                            onClick={() => removeVariant(index)}
+                          >
+                            <X className="h-3 w-3" />
+                          </Button>
+                        </div>
+                      </div>
                     ))}
                   </div>
                 </CardContent>
@@ -777,7 +956,7 @@ const EnhancedProductManager = () => {
               {/* Images */}
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-lg">Product Images</CardTitle>
+                  <CardTitle className="text-lg">Product Images & Videos</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div>
@@ -795,7 +974,7 @@ const EnhancedProductManager = () => {
                       <div className="mt-2">
                         <div className="w-32 h-32 border rounded-lg overflow-hidden bg-gray-50">
                           <img 
-                            src={`${import.meta.env.VITE_API_URL?.replace('/api', '') || 'https://elissh.com'}${formData.images[0]}`}
+                            src={getImageUrl(formData.images[0])}
                             alt="Main product" 
                             className="w-full h-full object-cover"
                             onLoad={() => console.log('Image loaded successfully:', formData.images[0])}
@@ -829,7 +1008,7 @@ const EnhancedProductManager = () => {
                           {formData.images.slice(1).map((img, index) => (
                             <div key={index} className="relative">
                               <img 
-                                src={img.startsWith('http') ? img : `${import.meta.env.VITE_API_URL?.replace('/api', '') || 'https://elissh.com'}${img}`} 
+                                src={getImageUrl(img)} 
                                 alt={`Gallery ${index + 1}`} 
                                 className="w-20 h-20 object-cover rounded-lg border"
                                 onError={(e) => {
@@ -840,6 +1019,44 @@ const EnhancedProductManager = () => {
                               <button
                                 type="button"
                                 onClick={() => removeGalleryImage(index + 1)}
+                                className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs hover:bg-red-600"
+                              >
+                                ×
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  <div>
+                    <Label htmlFor="productVideos">Product Videos (Optional)</Label>
+                    <div className="mt-2">
+                      <input
+                        type="file"
+                        id="productVideos"
+                        accept="video/*"
+                        multiple
+                        onChange={handleVideoUpload}
+                        className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-accent file:text-accent-foreground hover:file:bg-accent/90"
+                      />
+                    </div>
+                    {formData.videos && formData.videos.length > 0 && (
+                      <div className="mt-2">
+                        <p className="text-sm font-medium mb-2">Product Videos ({formData.videos.length})</p>
+                        <div className="grid grid-cols-3 gap-2">
+                          {formData.videos.map((video, index) => (
+                            <div key={index} className="relative">
+                              <video 
+                                src={getImageUrl(video)} 
+                                className="w-full h-20 object-cover rounded-lg border"
+                                muted
+                                preload="metadata"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => removeVideo(index)}
                                 className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs hover:bg-red-600"
                               >
                                 ×
@@ -1144,7 +1361,7 @@ const EnhancedProductManager = () => {
                 <div className="aspect-square bg-gray-100 flex items-center justify-center relative">
                   {product.images && Array.isArray(product.images) && product.images.length > 0 ? (
                     <img 
-                      src={`${import.meta.env.VITE_API_URL?.replace('/api', '') || 'https://elissh.com'}${product.images[0]}`}
+                      src={getImageUrl(product.images[0])}
                       alt={product.name}
                       className="w-full h-full object-cover"
                       onLoad={() => console.log('Admin card image loaded:', product.images[0])}

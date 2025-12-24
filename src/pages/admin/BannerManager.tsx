@@ -10,6 +10,7 @@ import { Badge } from '@/components/ui/badge';
 import { Plus, Edit, Trash2, Upload, Monitor } from 'lucide-react';
 import { bannerAPI } from '@/lib/api';
 import { useToast } from '@/hooks/use-toast';
+import { getImageUrl } from '@/lib/imageUtils';
 
 const BannerManager = () => {
   const { toast } = useToast();
@@ -550,7 +551,7 @@ const BannerManager = () => {
                     ) : editingBanner?.image ? (
                       <div className="space-y-2">
                         <img 
-                          src={editingBanner.image.startsWith('http') ? editingBanner.image : `${import.meta.env.VITE_API_URL?.replace('/api', '') || 'https://elissh.com'}${editingBanner.image}`} 
+                          src={getImageUrl(editingBanner.image)} 
                           alt="Current" 
                           className="w-full h-32 object-cover rounded"
                         />
@@ -589,7 +590,7 @@ const BannerManager = () => {
                     ) : editingBanner?.mobileImage ? (
                       <div className="space-y-2">
                         <img 
-                          src={editingBanner.mobileImage.startsWith('http') ? editingBanner.mobileImage : `${import.meta.env.VITE_API_URL?.replace('/api', '') || 'https://elissh.com'}${editingBanner.mobileImage}`} 
+                          src={getImageUrl(editingBanner.mobileImage)} 
                           alt="Current Mobile" 
                           className="w-full h-32 object-cover rounded"
                         />
@@ -779,11 +780,12 @@ const BannerManager = () => {
                           {banner.image && (
                             <div className="relative">
                               <img 
-                                src={banner.image.startsWith('http') ? banner.image : `${import.meta.env.VITE_API_URL?.replace('/api', '') || 'https://elissh.com'}${banner.image}`} 
+                                src={getImageUrl(banner.image)} 
                                 alt={banner.name}
                                 className="w-20 h-16 object-cover rounded border"
                                 onError={(e) => {
-                                  e.currentTarget.src = 'https://images.unsplash.com/photo-1596462502278-27bfdc403348?w=80&h=64&fit=crop';
+                                  console.error('Banner image failed to load:', banner.image);
+                                  e.currentTarget.src = '/placeholder.svg';
                                 }}
                               />
                               {banner.mobileImage && (

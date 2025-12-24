@@ -101,7 +101,7 @@ const ReviewsSection = ({ productId }: ReviewsSectionProps) => {
 
       await reviewsAPI.createReview(formData);
       
-      toast({ title: "Review submitted for approval!" });
+      toast({ title: "Review submitted successfully!" });
       setShowAddReview(false);
       setRating(0);
       setTitle('');

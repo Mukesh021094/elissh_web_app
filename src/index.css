@@ -87,9 +87,31 @@
   }
 
   .container {
-    max-width: 100%;
+    max-width: none !important;
+    width: 100%;
     padding-left: 1rem;
     padding-right: 1rem;
+  }
+
+  @media (min-width: 1024px) {
+    .container {
+      padding-left: 2rem !important;
+      padding-right: 2rem !important;
+    }
+  }
+
+  @media (min-width: 1280px) {
+    .container {
+      padding-left: 3rem !important;
+      padding-right: 3rem !important;
+    }
+  }
+
+  @media (min-width: 1536px) {
+    .container {
+      padding-left: 4rem !important;
+      padding-right: 4rem !important;
+    }
   }
 
   .scroll-snap-align-start {
@@ -109,6 +131,32 @@
     -webkit-overflow-scrolling: touch;
     scroll-behavior: smooth;
     overscroll-behavior-x: contain;
+  }
+  
+  /* Smooth scrolling for carousels */
+  .scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Smooth carousel transitions */
+  .carousel-container .flex {
+    transition: transform 0.5s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  }
+
+  /* Remove snap scrolling for smoother experience on mobile */
+  @media (max-width: 640px) {
+    .carousel-container .flex {
+      transition: transform 0.3s ease-out;
+    }
+    
+    .carousel-container {
+      scroll-snap-type: none;
+    }
   }
   
   .sticky-header {

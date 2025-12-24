@@ -101,9 +101,16 @@ export const productsAPI = {
   getAll: async (params?: any) => {
     try {
       const queryString = params ? new URLSearchParams(params).toString() : '';
-      const response = await fetch(`${API_BASE}/products${queryString ? `?${queryString}` : ''}`);
-      if (!response.ok) throw new Error('Failed to fetch');
-      return await response.json();
+      const url = `${API_BASE}/products${queryString ? `?${queryString}` : ''}`;
+      console.log('Products API URL:', url);
+      const response = await fetch(url);
+      if (!response.ok) {
+        console.error('Products API error:', response.status, response.statusText);
+        throw new Error('Failed to fetch');
+      }
+      const data = await response.json();
+      console.log('Products API response:', data);
+      return data;
     } catch (error) {
       console.error('Error fetching products:', error);
       return { success: false, products: [] };
@@ -112,9 +119,16 @@ export const productsAPI = {
   getProducts: async (params?: any) => {
     try {
       const queryString = params ? new URLSearchParams(params).toString() : '';
-      const response = await fetch(`${API_BASE}/products${queryString ? `?${queryString}` : ''}`);
-      if (!response.ok) throw new Error('Failed to fetch');
-      return await response.json();
+      const url = `${API_BASE}/products${queryString ? `?${queryString}` : ''}`;
+      console.log('Products API URL:', url);
+      const response = await fetch(url);
+      if (!response.ok) {
+        console.error('Products API error:', response.status, response.statusText);
+        throw new Error('Failed to fetch');
+      }
+      const data = await response.json();
+      console.log('Products API response:', data);
+      return data;
     } catch (error) {
       console.error('Error fetching products:', error);
       return { success: false, products: [] };
@@ -316,6 +330,30 @@ export const reviewsAPI = {
   }
 };
 
+export const brandsAPI = {
+  getAll: async () => {
+    try {
+      const response = await fetch(`${API_BASE}/brands`);
+      if (!response.ok) throw new Error('Failed to fetch');
+      return await response.json();
+    } catch (error) {
+      console.error('Error fetching brands:', error);
+      return { success: false, brands: [] };
+    }
+  },
+  getProducts: async (brandName: string, params?: any) => {
+    try {
+      const queryString = params ? new URLSearchParams(params).toString() : '';
+      const response = await fetch(`${API_BASE}/brands/${encodeURIComponent(brandName)}/products${queryString ? `?${queryString}` : ''}`);
+      if (!response.ok) throw new Error('Failed to fetch');
+      return await response.json();
+    } catch (error) {
+      console.error('Error fetching brand products:', error);
+      return { success: false, products: [] };
+    }
+  }
+};
+
 const api = {
   apiCall,
   authAPI,
@@ -326,6 +364,7 @@ const api = {
   wishlistAPI,
   seoAPI,
   reviewsAPI,
+  brandsAPI,
   
   // HTTP methods
   get: async (endpoint: string) => {

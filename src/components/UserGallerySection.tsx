@@ -83,7 +83,7 @@ const UserGallerySection = ({ productId }: UserGallerySectionProps) => {
 
       await reviewsAPI.uploadGalleryImage(formData);
       
-      toast({ title: "Image uploaded for approval!" });
+      toast({ title: "Image uploaded successfully!" });
       setShowUploadForm(false);
       setSelectedImage(null);
       setCaption('');

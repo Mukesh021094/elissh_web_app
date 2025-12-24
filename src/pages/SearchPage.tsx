@@ -10,25 +10,19 @@ import { Slider } from '@/components/ui/slider';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Search, Filter, X } from 'lucide-react';
-import makeupImage from '@/assets/category-makeup.jpg';
-import skincareImage from '@/assets/category-skincare.jpg';
-import fragranceImage from '@/assets/category-fragrance.jpg';
-import haircareImage from '@/assets/category-haircare.jpg';
+import { productsAPI, categoriesAPI, brandsAPI } from '@/lib/api';
 
-const searchResults = Array.from({ length: 12 }, (_, i) => ({
-  id: i + 1,
-  image: i % 4 === 0 ? makeupImage : i % 4 === 1 ? skincareImage : i % 4 === 2 ? fragranceImage : haircareImage,
-  name: `Search Result Product ${i + 1}`,
-  brand: ['Elissh Signature', 'SkinLuxe', 'Arabia Essence', 'HairRevive'][i % 4],
-  price: 89.99 + (i * 10),
-  originalPrice: i % 3 === 0 ? (89.99 + (i * 10)) * 1.3 : undefined,
-  rating: 4.5 + (i % 5) * 0.1,
-  reviews: 123 + i * 10,
-  badge: i % 4 === 0 ? 'Bestseller' : i % 4 === 1 ? 'New' : undefined,
-}));
-
-const brands = ['Elissh Signature', 'SkinLuxe', 'Arabia Essence', 'HairRevive', 'Chanel', 'Dior', 'MAC'];
-const categories = ['Makeup', 'Skincare', 'Haircare', 'Fragrance', 'Tools'];
+interface Product {
+  id: number;
+  name: string;
+  brand: string;
+  price: number;
+  originalPrice?: number;
+  images: string[];
+  rating: { average: number; count: number };
+  isOnSale: boolean;
+  category?: { name: string };
+}
 
 const SearchPage = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -39,7 +33,15 @@ const SearchPage = () => {
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [selectedRatings, setSelectedRatings] = useState<number[]>([]);
   const [showFilters, setShowFilters] = useState(false);
-  const [filteredProducts, setFilteredProducts] = useState(searchResults);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [brands, setBrands] = useState<string[]>([]);
+  const [categories, setCategories] = useState<string[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [totalProducts, setTotalProducts] = useState(0);
+
+  useEffect(() => {
+    fetchInitialData();
+  }, []);
 
   useEffect(() => {
     const query = searchParams.get('q');
@@ -49,65 +51,90 @@ const SearchPage = () => {
   }, [searchParams]);
 
   useEffect(() => {
-    let filtered = [...searchResults];
+    searchProducts();
+  }, [searchQuery, sortBy, priceRange, selectedBrands, selectedCategories, selectedRatings]);
 
-    // Apply search query filter
-    if (searchQuery) {
-      filtered = filtered.filter(product => 
-        product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        product.brand.toLowerCase().includes(searchQuery.toLowerCase())
-      );
+  // Load all products initially if no search query
+  useEffect(() => {
+    if (!searchQuery && products.length === 0) {
+      searchProducts();
     }
+  }, []);
 
-    // Apply price range filter
-    filtered = filtered.filter(product => 
-      product.price >= priceRange[0] && product.price <= priceRange[1]
-    );
-
-    // Apply brand filter
-    if (selectedBrands.length > 0) {
-      filtered = filtered.filter(product => 
-        selectedBrands.includes(product.brand)
-      );
+  const fetchInitialData = async () => {
+    try {
+      const [brandsRes, categoriesRes] = await Promise.all([
+        brandsAPI.getAll(),
+        categoriesAPI.getAll()
+      ]);
+      
+      if (brandsRes.brands) {
+        setBrands(brandsRes.brands.map((b: any) => b.brand));
+      }
+      
+      if (categoriesRes.categories) {
+        setCategories(categoriesRes.categories.map((c: any) => c.name));
+      }
+    } catch (error) {
+      console.error('Error fetching initial data:', error);
     }
+  };
 
-    // Apply category filter (simplified - checking against product name)
-    if (selectedCategories.length > 0) {
-      filtered = filtered.filter(product => 
-        selectedCategories.some(category => 
-          product.name.toLowerCase().includes(category.toLowerCase())
-        )
-      );
+  const searchProducts = async () => {
+    try {
+      setLoading(true);
+      
+      const params: any = {
+        limit: 50,
+        sortBy: sortBy === 'relevance' ? 'createdAt' : sortBy === 'price-low' ? 'price' : sortBy === 'price-high' ? 'price' : sortBy === 'rating' ? 'avgRating' : 'createdAt',
+        sortOrder: sortBy === 'price-high' ? 'DESC' : sortBy === 'rating' ? 'DESC' : 'ASC'
+      };
+      
+      if (searchQuery) {
+        params.search = searchQuery;
+      }
+      
+      if (selectedBrands.length > 0) {
+        params.brand = selectedBrands.join(',');
+      }
+      
+      if (selectedCategories.length > 0) {
+        params.category = selectedCategories.join(',');
+      }
+      
+      if (priceRange[0] > 0 || priceRange[1] < 500) {
+        params.minPrice = priceRange[0];
+        params.maxPrice = priceRange[1];
+      }
+      
+      if (selectedRatings.length > 0) {
+        params.minRating = Math.min(...selectedRatings);
+      }
+      
+      console.log('Search params:', params);
+      const response = await productsAPI.getAll(params);
+      console.log('Search response:', response);
+      
+      if (response && response.success && response.products) {
+        setProducts(response.products);
+        setTotalProducts(response.totalProducts || response.products.length);
+      } else if (response && response.products) {
+        // Handle case where success field might not be present
+        setProducts(response.products);
+        setTotalProducts(response.totalProducts || response.products.length);
+      } else {
+        console.log('No products in response');
+        setProducts([]);
+        setTotalProducts(0);
+      }
+    } catch (error) {
+      console.error('Error searching products:', error);
+      setProducts([]);
+      setTotalProducts(0);
+    } finally {
+      setLoading(false);
     }
-
-    // Apply rating filter
-    if (selectedRatings.length > 0) {
-      filtered = filtered.filter(product => 
-        selectedRatings.some(rating => product.rating >= rating)
-      );
-    }
-
-    // Apply sorting
-    switch (sortBy) {
-      case 'price-low':
-        filtered.sort((a, b) => a.price - b.price);
-        break;
-      case 'price-high':
-        filtered.sort((a, b) => b.price - a.price);
-        break;
-      case 'rating':
-        filtered.sort((a, b) => b.rating - a.rating);
-        break;
-      case 'newest':
-        filtered.sort((a, b) => b.id - a.id);
-        break;
-      default:
-        // relevance - keep original order
-        break;
-    }
-
-    setFilteredProducts(filtered);
-  }, [searchQuery, priceRange, selectedBrands, selectedCategories, selectedRatings, sortBy]);
+  };
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -173,7 +200,7 @@ const SearchPage = () => {
               <h1 className="text-3xl font-bold text-foreground">
                 {searchQuery ? `Search results for "${searchQuery}"` : 'All Products'}
               </h1>
-              <p className="text-muted-foreground">{filteredProducts.length} products found</p>
+              <p className="text-muted-foreground">{totalProducts} products found</p>
             </div>
             
             <div className="flex items-center gap-4">
@@ -293,10 +320,14 @@ const SearchPage = () => {
 
           {/* Products Grid */}
           <div className="lg:col-span-3">
-            {filteredProducts.length > 0 ? (
+            {loading ? (
+              <div className="text-center py-16">
+                <p className="text-muted-foreground">Searching products...</p>
+              </div>
+            ) : products.length > 0 ? (
               <div className="grid grid-cols-2 lg:grid-cols-3 gap-4 lg:gap-6">
-                {filteredProducts.map((product) => (
-                  <ProductCard key={product.id} {...product} />
+                {products.map((product) => (
+                  <ProductCard key={product.id} product={product} />
                 ))}
               </div>
             ) : (
@@ -313,7 +344,7 @@ const SearchPage = () => {
             )}
 
             {/* Load More */}
-            {filteredProducts.length > 0 && (
+            {products.length > 0 && (
               <div className="text-center mt-12">
                 <Button variant="outline" size="lg">
                   Load More Products

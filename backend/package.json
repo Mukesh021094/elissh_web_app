@@ -17,6 +17,8 @@
     "seed-products": "node scripts/seedCosmeticProducts.js",
     "seed-banners": "node scripts/seedComprehensiveBanners.js",
     "seed-new-arrivals": "node scripts/seedNewArrivalBanners.js",
+    "seed-after-special-offers": "node scripts/seedAfterSpecialOffersBanners.js",
+    "seed-after-special-offers-simple": "node scripts/seedAfterSpecialOffersSimple.js",
     "create-admin": "node scripts/createAdmin.js"
   },
   "dependencies": {

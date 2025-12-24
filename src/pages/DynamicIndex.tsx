@@ -90,14 +90,15 @@ const DynamicIndex = () => {
         <h2 className="text-3xl font-bold text-foreground mb-8 text-center">
           Shop by Category
         </h2>
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-6">
+        <div className="flex flex-wrap justify-center gap-4 lg:gap-6">
           {categories.map((category) => (
-            <CategoryCard 
-              key={category.id} 
-              title={category.name}
-              image={categoryImages[category.name] || makeupImage}
-              itemCount={category.productCount || 0}
-            />
+            <div key={category.id} className="w-[calc(50%-0.5rem)] lg:w-[calc(25%-1.125rem)]">
+              <CategoryCard 
+                title={category.name}
+                image={categoryImages[category.name] || makeupImage}
+                itemCount={category.productCount || 0}
+              />
+            </div>
           ))}
         </div>
       </section>
@@ -119,7 +120,6 @@ const DynamicIndex = () => {
           bannerIndex={0}
           className="w-full" 
           aspectRatio="aspect-[16/6]" 
-          fallbackImage={makeupImage}
         />
       </section>
 
@@ -131,14 +131,12 @@ const DynamicIndex = () => {
             bannerIndex={1}
             className="w-full" 
             aspectRatio="aspect-[16/10]" 
-            fallbackImage={makeupImage}
           />
           <DynamicBanner 
             area="after-special-offers" 
             bannerIndex={2}
             className="w-full" 
             aspectRatio="aspect-[16/10]" 
-            fallbackImage={skincareImage}
           />
         </div>
       </section>
@@ -165,56 +163,42 @@ const DynamicIndex = () => {
             bannerIndex={0}
             className="w-full" 
             aspectRatio="aspect-[3/4]" 
-            fallbackImage={makeupImage}
           />
           <DynamicBanner 
             area="new-arrival-banner" 
             bannerIndex={1}
             className="w-full" 
             aspectRatio="aspect-[3/4]" 
-            fallbackImage={skincareImage}
           />
           <DynamicBanner 
             area="new-arrival-banner" 
             bannerIndex={2}
             className="w-full" 
             aspectRatio="aspect-[3/4]" 
-            fallbackImage={fragranceImage}
           />
           <DynamicBanner 
             area="new-arrival-banner" 
             bannerIndex={3}
             className="w-full" 
             aspectRatio="aspect-[3/4]" 
-            fallbackImage={haircareImage}
           />
           <DynamicBanner 
             area="new-arrival-banner" 
             bannerIndex={4}
             className="w-full" 
             aspectRatio="aspect-[3/4]" 
-            fallbackImage={makeupImage}
           />
           <DynamicBanner 
             area="new-arrival-banner" 
             bannerIndex={5}
             className="w-full" 
             aspectRatio="aspect-[3/4]" 
-            fallbackImage={skincareImage}
           />
           <DynamicBanner 
             area="new-arrival-banner" 
             bannerIndex={6}
             className="w-full" 
             aspectRatio="aspect-[3/4]" 
-            fallbackImage={fragranceImage}
-          />
-          <DynamicBanner 
-            area="new-arrival-banner" 
-            bannerIndex={7}
-            className="w-full" 
-            aspectRatio="aspect-[3/4]" 
-            fallbackImage={haircareImage}
           />
         </div>
       </section>

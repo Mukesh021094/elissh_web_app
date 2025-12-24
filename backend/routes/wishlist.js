@@ -7,14 +7,18 @@ const router = express.Router();
 // Get user wishlist
 router.get('/', protect, async (req, res) => {
   try {
+    console.log('Getting wishlist for user:', req.user.id);
     let wishlist = await Wishlist.findOne({ where: { userId: req.user.id } });
+    console.log('Found wishlist:', wishlist ? { id: wishlist.id, items: wishlist.items } : 'null');
 
     if (!wishlist) {
       wishlist = await Wishlist.create({ userId: req.user.id, items: [] });
+      console.log('Created new wishlist:', wishlist.id);
     }
 
     // Get product details for wishlist items
     if (wishlist.items && wishlist.items.length > 0) {
+      console.log('Processing', wishlist.items.length, 'wishlist items');
       const productIds = wishlist.items.map(item => item.productId);
       const products = await Product.findAll({ where: { id: productIds } });
       
@@ -31,6 +35,8 @@ router.get('/', protect, async (req, res) => {
           } : null
         };
       });
+    } else {
+      console.log('No items in wishlist');
     }
 
     res.json({
@@ -38,6 +44,7 @@ router.get('/', protect, async (req, res) => {
       wishlist
     });
   } catch (error) {
+    console.error('Get wishlist error:', error);
     res.status(500).json({ message: error.message });
   }
 });
@@ -46,6 +53,7 @@ router.get('/', protect, async (req, res) => {
 router.post('/add/:productId', protect, async (req, res) => {
   try {
     const { productId } = req.params;
+    console.log('Adding product to wishlist:', productId, 'for user:', req.user.id);
 
     const product = await Product.findByPk(productId);
     if (!product) {
@@ -55,9 +63,11 @@ router.post('/add/:productId', protect, async (req, res) => {
     let wishlist = await Wishlist.findOne({ where: { userId: req.user.id } });
     if (!wishlist) {
       wishlist = await Wishlist.create({ userId: req.user.id, items: [] });
+      console.log('Created new wishlist:', wishlist.id);
     }
 
     let items = wishlist.items || [];
+    console.log('Current items before add:', items);
     const existingItem = items.find(item => item.productId === parseInt(productId));
 
     if (existingItem) {
@@ -65,8 +75,16 @@ router.post('/add/:productId', protect, async (req, res) => {
     }
 
     items.push({ productId: parseInt(productId), addedAt: new Date() });
+    console.log('Items after push:', items);
+    
     wishlist.items = items;
+    wishlist.changed('items', true); // Mark the JSON field as changed
     await wishlist.save();
+    console.log('Wishlist saved, items:', wishlist.items);
+    
+    // Verify the save worked
+    const savedWishlist = await Wishlist.findByPk(wishlist.id);
+    console.log('Verified saved wishlist items:', savedWishlist.items);
 
     res.json({
       success: true,
@@ -74,6 +92,7 @@ router.post('/add/:productId', protect, async (req, res) => {
       wishlist
     });
   } catch (error) {
+    console.error('Wishlist add error:', error);
     res.status(500).json({ message: error.message });
   }
 });
@@ -92,6 +111,7 @@ router.delete('/remove/:productId', protect, async (req, res) => {
     items = items.filter(item => item.productId !== parseInt(productId));
     
     wishlist.items = items;
+    wishlist.changed('items', true); // Mark the JSON field as changed
     await wishlist.save();
 
     res.json({

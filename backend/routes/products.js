@@ -8,19 +8,46 @@ const router = express.Router();
 // Get all products with filtering, sorting, and pagination
 router.get('/', async (req, res) => {
   try {
+    console.log('Backend: Products API called with query:', req.query);
+    
     const page = parseInt(req.query.page) || 1;
     const limit = parseInt(req.query.limit) || 12;
     const offset = (page - 1) * limit;
 
     // Build where clause
     let where = { isActive: true };
+    console.log('Backend: Initial where clause:', where);
     
     if (req.query.category) {
-      where.categoryId = req.query.category;
+      const categoryName = req.query.category;
+      console.log('Backend: Looking for category:', categoryName);
+      
+      try {
+        // First try exact match (case insensitive)
+        const categoryRecord = await Category.findOne({
+          where: { 
+            name: { [Op.iLike]: categoryName }
+          }
+        });
+        
+        console.log('Backend: Found category record:', categoryRecord ? { id: categoryRecord.id, name: categoryRecord.name } : null);
+        
+        if (categoryRecord) {
+          where.categoryId = categoryRecord.id;
+          console.log('Backend: Filtering by categoryId:', categoryRecord.id);
+        } else {
+          console.log('Backend: No exact category match found for:', categoryName);
+          // Return empty results if category doesn't exist
+          where.categoryId = -1; // This will return no products
+        }
+      } catch (error) {
+        console.error('Backend: Category lookup error:', error);
+      }
     }
     
     if (req.query.brand) {
-      where.brand = { [Op.iLike]: `%${req.query.brand}%` };
+      const brands = req.query.brand.split(',');
+      where.brand = { [Op.in]: brands };
     }
     
     if (req.query.minPrice || req.query.maxPrice) {
@@ -29,30 +56,48 @@ router.get('/', async (req, res) => {
       if (req.query.maxPrice) where.price[Op.lte] = parseFloat(req.query.maxPrice);
     }
     
+    if (req.query.minRating) {
+      where.avgRating = { [Op.gte]: parseFloat(req.query.minRating) };
+    }
+    
     if (req.query.search) {
+      const searchTerm = req.query.search;
       where[Op.or] = [
-        { name: { [Op.iLike]: `%${req.query.search}%` } },
-        { description: { [Op.iLike]: `%${req.query.search}%` } },
-        { brand: { [Op.iLike]: `%${req.query.search}%` } }
+        { name: { [Op.iLike]: `%${searchTerm}%` } },
+        { description: { [Op.iLike]: `%${searchTerm}%` } },
+        { shortDescription: { [Op.iLike]: `%${searchTerm}%` } },
+        { brand: { [Op.iLike]: `%${searchTerm}%` } }
       ];
     }
 
     // Build order clause
     let order = [];
-    switch (req.query.sort) {
-      case 'price-low':
-        order = [['price', 'ASC']];
+    const sortBy = req.query.sortBy || 'createdAt';
+    const sortOrder = req.query.sortOrder || 'DESC';
+    
+    switch (sortBy) {
+      case 'price':
+        order = [['price', sortOrder]];
         break;
-      case 'price-high':
-        order = [['price', 'DESC']];
+      case 'avgRating':
+        order = [['avgRating', sortOrder]];
         break;
-      case 'newest':
-        order = [['createdAt', 'DESC']];
+      case 'name':
+        order = [['name', sortOrder]];
         break;
       default:
-        order = [['createdAt', 'DESC']];
+        order = [['createdAt', sortOrder]];
     }
 
+    console.log('Backend: Products query where clause:', JSON.stringify(where, null, 2));
+    
+    // Debug: Let's see all products and their categoryIds
+    const allProducts = await Product.findAll({
+      attributes: ['id', 'name', 'categoryId'],
+      limit: 5
+    });
+    console.log('Backend: Sample products with categoryIds:', allProducts.map(p => ({ id: p.id, name: p.name, categoryId: p.categoryId })));
+    
     const { count, rows: products } = await Product.findAndCountAll({
       where,
       include: [{
@@ -64,10 +109,14 @@ router.get('/', async (req, res) => {
       offset,
       limit
     });
+    
+    console.log('Backend: Found products count:', count);
+    console.log('Backend: Sample product categories:', products.slice(0, 3).map(p => ({ name: p.name, categoryId: p.categoryId, category: p.category?.name })));
 
     res.json({
       success: true,
       products,
+      totalProducts: count,
       pagination: {
         page,
         pages: Math.ceil(count / limit),
@@ -76,6 +125,7 @@ router.get('/', async (req, res) => {
       }
     });
   } catch (error) {
+    console.error('Products API error:', error);
     res.status(500).json({ message: error.message });
   }
 });

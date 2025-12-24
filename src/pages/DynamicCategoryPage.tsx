@@ -45,25 +45,38 @@ const DynamicCategoryPage = () => {
   const fetchData = async () => {
     try {
       setLoading(true);
+      console.log('Fetching data for category:', category);
+      
       const [categoriesRes, productsRes] = await Promise.all([
         categoriesAPI.getCategories(),
         productsAPI.getProducts({ limit: 50 })
       ]);
 
+      console.log('Categories from API:', categoriesRes.categories);
       setCategories(categoriesRes.categories || []);
       
       // Filter products by category if a specific category is selected
       const currentCategory = categoriesRes.categories?.find(
-        cat => cat.name.toLowerCase() === category.toLowerCase()
+        cat => {
+          const catName = cat.name.toLowerCase();
+          const urlCategory = category.toLowerCase();
+          console.log('Comparing:', catName, 'with', urlCategory);
+          return catName === urlCategory;
+        }
       );
       
+      console.log('Found category:', currentCategory);
+      
       if (currentCategory) {
+        console.log('Fetching products for category:', currentCategory.name);
         const categoryProducts = await productsAPI.getProducts({ 
-          category: currentCategory.id,
+          category: currentCategory.name,
           limit: 50 
         });
+        console.log('Category products:', categoryProducts.products);
         setProducts(categoryProducts.products || []);
       } else {
+        console.log('No category found, showing all products');
         setProducts(productsRes.products || []);
       }
     } catch (error) {
@@ -74,7 +87,11 @@ const DynamicCategoryPage = () => {
   };
 
   const currentCategory = categories.find(
-    cat => cat.name.toLowerCase() === category.toLowerCase()
+    cat => {
+      const catName = cat.name.toLowerCase();
+      const urlCategory = category.toLowerCase();
+      return catName === urlCategory;
+    }
   );
 
   const categoryData = {

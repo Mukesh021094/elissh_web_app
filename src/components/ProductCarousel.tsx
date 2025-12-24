@@ -47,16 +47,29 @@ const ProductCarousel = ({
     return () => window.removeEventListener('resize', updateItemsPerView);
   }, []);
   
-  const maxIndex = Math.max(0, Math.ceil(products.length - itemsPerView));
+  const getCardWidth = () => {
+    if (window.innerWidth < 640) return 85; // Mobile card width + gap
+    if (window.innerWidth < 1024) return 50; // Tablet card width + gap
+    return 25; // Desktop card width + gap
+  };
+  
+  // Calculate max scroll based on total products and visible items
+  const getMaxScroll = () => {
+    const visibleItems = Math.floor(itemsPerView);
+    return Math.max(0, products.length - visibleItems);
+  };
+  
+  const maxIndex = getMaxScroll();
 
   const nextSlide = () => {
-    const step = window.innerWidth < 640 ? 1 : window.innerWidth < 1024 ? 2 : 3;
-    setCurrentIndex(prev => Math.min(prev + step, maxIndex));
+    setCurrentIndex(prev => {
+      const newIndex = prev + 1;
+      return newIndex <= maxIndex ? newIndex : prev;
+    });
   };
 
   const prevSlide = () => {
-    const step = window.innerWidth < 640 ? 1 : window.innerWidth < 1024 ? 2 : 3;
-    setCurrentIndex(prev => Math.max(prev - step, 0));
+    setCurrentIndex(prev => Math.max(prev - 1, 0));
   };
 
   // Touch handlers for mobile swipe
@@ -165,17 +178,16 @@ const ProductCarousel = ({
         onTouchEnd={handleTouchEnd}
       >
         <div 
-          className="flex gap-3 sm:gap-4 lg:gap-6 touch-scroll"
+          className="flex gap-3 sm:gap-4 lg:gap-6"
           style={{ 
-            transform: `translateX(-${currentIndex * (window.innerWidth < 640 ? 85 : window.innerWidth < 1024 ? 42 : 25)}%)`,
-            transition: 'var(--transition-carousel)',
-            scrollSnapType: 'x mandatory'
+            transform: `translateX(-${currentIndex * getCardWidth()}%)`,
+            transition: isDragging ? 'none' : 'transform 0.5s cubic-bezier(0.25, 0.46, 0.45, 0.94)'
           }}
         >
           {products.map((product, index) => (
             <div 
               key={`${product.id}-${index}`} 
-              className="flex-none w-[80%] sm:w-[45%] lg:w-[23%] scroll-snap-align-start"
+              className="flex-none w-[85%] sm:w-[48%] lg:w-[23%]"
             >
               <ProductCard {...product} badge={badge || product.badge} />
             </div>
@@ -183,11 +195,9 @@ const ProductCarousel = ({
         </div>
         
         {/* Drag indicator for desktop */}
-        {window.innerWidth >= 1024 && (
-          <div className="absolute top-4 right-4 bg-black/50 text-white px-2 py-1 rounded text-xs opacity-0 group-hover:opacity-100 transition-opacity">
-            Drag to navigate
-          </div>
-        )}
+        <div className="absolute top-4 right-4 bg-black/50 text-white px-2 py-1 rounded text-xs opacity-0 group-hover:opacity-100 transition-opacity hidden lg:block">
+          Drag to navigate
+        </div>
       </div>
       
       {products.length > Math.floor(itemsPerView) && (

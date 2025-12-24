@@ -15,6 +15,7 @@ interface AuthContextType {
   login: (email: string, password: string) => Promise<void>;
   register: (data: any) => Promise<void>;
   logout: () => void;
+  updateUser: (userData: User) => void;
   loading: boolean;
 }
 
@@ -64,6 +65,29 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           setUser(newUser);
           localStorage.setItem('token', newToken);
           localStorage.setItem('user', JSON.stringify(newUser));
+          
+          // Merge guest cart after login
+          const guestCart = JSON.parse(localStorage.getItem('guestCart') || '[]');
+          if (guestCart.length > 0) {
+            try {
+              await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/cart/merge`, {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  'Authorization': `Bearer ${newToken}`
+                },
+                body: JSON.stringify({ guestCartItems: guestCart })
+              });
+              
+              // Clear guest cart after successful merge
+              localStorage.removeItem('guestCart');
+              
+              // Trigger cart update event
+              window.dispatchEvent(new CustomEvent('cartUpdated'));
+            } catch (error) {
+              console.error('Failed to merge guest cart:', error);
+            }
+          }
         } else {
           throw new Error('Invalid response data');
         }
@@ -100,6 +124,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
+  const updateUser = (userData: User) => {
+    setUser(userData);
+    localStorage.setItem('user', JSON.stringify(userData));
+  };
+
   const logout = () => {
     setUser(null);
     setToken(null);
@@ -113,6 +142,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     login,
     register,
     logout,
+    updateUser,
     loading,
   };
 

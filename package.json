@@ -6,6 +6,7 @@
     "backend": "cd backend && npm run dev",
     "frontend": "vite --host",
     "build": "vite build",
+    "build:prod": "vite build --mode production",
     "preview": "vite preview",
     "install-all": "npm install && cd backend && npm install",
     "production": "chmod +x start-production.sh && ./start-production.sh"

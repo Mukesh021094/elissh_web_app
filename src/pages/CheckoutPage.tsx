@@ -8,12 +8,16 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
-import { CreditCard, Truck, MapPin, Package } from 'lucide-react';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { CreditCard, Truck, MapPin, Package, Plus } from 'lucide-react';
 
 const CheckoutPage = () => {
   const [paymentMethod, setPaymentMethod] = useState('vault');
   const [cartItems, setCartItems] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [addresses, setAddresses] = useState([]);
+  const [selectedAddressId, setSelectedAddressId] = useState('');
+  const [useNewAddress, setUseNewAddress] = useState(false);
   const [shippingAddress, setShippingAddress] = useState({
     firstName: '',
     lastName: '',
@@ -33,7 +37,7 @@ const CheckoutPage = () => {
           return;
         }
 
-        const response = await fetch('${import.meta.env.VITE_API_URL}/cart', {
+        const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/cart`, {
           headers: {
             'Authorization': `Bearer ${token}`
           }
@@ -58,7 +62,36 @@ const CheckoutPage = () => {
       }
     };
 
+    const fetchAddresses = async () => {
+      try {
+        const token = localStorage.getItem('token');
+        if (!token) return;
+
+        const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/auth/addresses`, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const data = await response.json();
+        if (data.success) {
+          setAddresses(data.addresses);
+          const defaultAddress = data.addresses.find(addr => addr.isDefault);
+          if (defaultAddress) {
+            setSelectedAddressId(defaultAddress.id);
+            setShippingAddress(defaultAddress);
+          } else if (data.addresses.length > 0) {
+            setSelectedAddressId(data.addresses[0].id);
+            setShippingAddress(data.addresses[0]);
+          } else {
+            setUseNewAddress(true);
+          }
+        }
+      } catch (error) {
+        console.error('Failed to fetch addresses:', error);
+        setUseNewAddress(true);
+      }
+    };
+
     fetchCart();
+    fetchAddresses();
   }, []);
 
   const subtotal = cartItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
@@ -68,6 +101,29 @@ const CheckoutPage = () => {
 
   const handleAddressChange = (field: string, value: string) => {
     setShippingAddress(prev => ({ ...prev, [field]: value }));
+  };
+
+  const handleAddressSelection = (addressId: string) => {
+    if (addressId === 'new') {
+      setUseNewAddress(true);
+      setSelectedAddressId('');
+      setShippingAddress({
+        firstName: '',
+        lastName: '',
+        street: '',
+        city: '',
+        state: '',
+        zipCode: '',
+        phone: ''
+      });
+    } else {
+      setUseNewAddress(false);
+      setSelectedAddressId(addressId);
+      const selectedAddress = addresses.find(addr => addr.id === addressId);
+      if (selectedAddress) {
+        setShippingAddress(selectedAddress);
+      }
+    }
   };
 
   const handlePlaceOrder = async () => {
@@ -96,7 +152,7 @@ const CheckoutPage = () => {
       };
 
       // Create order first
-      const response = await fetch('${import.meta.env.VITE_API_URL}/orders', {
+      const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/orders`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -111,7 +167,7 @@ const CheckoutPage = () => {
         // Handle different payment methods
         if (paymentMethod === 'vault') {
           // Create Vault payment
-          const paymentResponse = await fetch('${import.meta.env.VITE_API_URL}/payments/vault/create', {
+          const paymentResponse = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/payments/vault/create`, {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
@@ -195,80 +251,125 @@ const CheckoutPage = () => {
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="firstName">First Name</Label>
-                      <Input
-                        id="firstName"
-                        value={shippingAddress.firstName}
-                        onChange={(e) => handleAddressChange('firstName', e.target.value)}
-                        required
-                      />
+                  {addresses.length > 0 && (
+                    <div className="space-y-3">
+                      <Label>Select Address</Label>
+                      <Select value={useNewAddress ? 'new' : selectedAddressId} onValueChange={handleAddressSelection}>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Choose an address" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {addresses.map((address) => (
+                            <SelectItem key={address.id} value={address.id}>
+                              <div className="flex items-center gap-2">
+                                <span>{address.label}</span>
+                                {address.isDefault && (
+                                  <span className="text-xs bg-primary text-primary-foreground px-1 rounded">Default</span>
+                                )}
+                              </div>
+                              <div className="text-xs text-muted-foreground">
+                                {address.firstName} {address.lastName} - {address.street}, {address.city}
+                              </div>
+                            </SelectItem>
+                          ))}
+                          <SelectItem value="new">
+                            <div className="flex items-center gap-2">
+                              <Plus className="h-4 w-4" />
+                              <span>Use New Address</span>
+                            </div>
+                          </SelectItem>
+                        </SelectContent>
+                      </Select>
                     </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="lastName">Last Name</Label>
-                      <Input
-                        id="lastName"
-                        value={shippingAddress.lastName}
-                        onChange={(e) => handleAddressChange('lastName', e.target.value)}
-                        required
-                      />
-                    </div>
-                  </div>
+                  )}
+                  
+                  {(useNewAddress || addresses.length === 0) && (
+                    <>
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                          <Label htmlFor="firstName">First Name</Label>
+                          <Input
+                            id="firstName"
+                            value={shippingAddress.firstName}
+                            onChange={(e) => handleAddressChange('firstName', e.target.value)}
+                            required
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="lastName">Last Name</Label>
+                          <Input
+                            id="lastName"
+                            value={shippingAddress.lastName}
+                            onChange={(e) => handleAddressChange('lastName', e.target.value)}
+                            required
+                          />
+                        </div>
+                      </div>
 
-                  <div className="space-y-2">
-                    <Label htmlFor="street">Street Address</Label>
-                    <Input
-                      id="street"
-                      value={shippingAddress.street}
-                      onChange={(e) => handleAddressChange('street', e.target.value)}
-                      placeholder="Building, Street, Area"
-                      required
-                    />
-                  </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="street">Street Address</Label>
+                        <Input
+                          id="street"
+                          value={shippingAddress.street}
+                          onChange={(e) => handleAddressChange('street', e.target.value)}
+                          placeholder="Building, Street, Area"
+                          required
+                        />
+                      </div>
 
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="city">City</Label>
-                      <Input
-                        id="city"
-                        value={shippingAddress.city}
-                        onChange={(e) => handleAddressChange('city', e.target.value)}
-                        required
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="state">Emirate</Label>
-                      <Input
-                        id="state"
-                        value={shippingAddress.state}
-                        onChange={(e) => handleAddressChange('state', e.target.value)}
-                        placeholder="Dubai, Abu Dhabi, etc."
-                        required
-                      />
-                    </div>
-                  </div>
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                          <Label htmlFor="city">City</Label>
+                          <Input
+                            id="city"
+                            value={shippingAddress.city}
+                            onChange={(e) => handleAddressChange('city', e.target.value)}
+                            required
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="state">Emirate</Label>
+                          <Input
+                            id="state"
+                            value={shippingAddress.state}
+                            onChange={(e) => handleAddressChange('state', e.target.value)}
+                            placeholder="Dubai, Abu Dhabi, etc."
+                            required
+                          />
+                        </div>
+                      </div>
 
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="zipCode">Postal Code</Label>
-                      <Input
-                        id="zipCode"
-                        value={shippingAddress.zipCode}
-                        onChange={(e) => handleAddressChange('zipCode', e.target.value)}
-                      />
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                          <Label htmlFor="zipCode">Postal Code</Label>
+                          <Input
+                            id="zipCode"
+                            value={shippingAddress.zipCode}
+                            onChange={(e) => handleAddressChange('zipCode', e.target.value)}
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="phone">Phone Number</Label>
+                          <Input
+                            id="phone"
+                            value={shippingAddress.phone}
+                            onChange={(e) => handleAddressChange('phone', e.target.value)}
+                            placeholder="+971 XX XXX XXXX"
+                            required
+                          />
+                        </div>
+                      </div>
+                    </>
+                  )}
+                  
+                  {!useNewAddress && selectedAddressId && (
+                    <div className="p-4 bg-muted rounded-lg">
+                      <div className="font-medium">{shippingAddress.firstName} {shippingAddress.lastName}</div>
+                      <div className="text-sm text-muted-foreground">{shippingAddress.street}</div>
+                      <div className="text-sm text-muted-foreground">{shippingAddress.city}, {shippingAddress.state} {shippingAddress.zipCode}</div>
+                      <div className="text-sm text-muted-foreground">{shippingAddress.phone}</div>
                     </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="phone">Phone Number</Label>
-                      <Input
-                        id="phone"
-                        value={shippingAddress.phone}
-                        onChange={(e) => handleAddressChange('phone', e.target.value)}
-                        placeholder="+971 XX XXX XXXX"
-                        required
-                      />
-                    </div>
-                  </div>
+                  )}
                 </CardContent>
               </Card>
 

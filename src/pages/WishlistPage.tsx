@@ -20,7 +20,7 @@ const WishlistPage = () => {
         return;
       }
 
-      const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:/api'}/wishlist`, {
+      const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/wishlist`, {
         headers: {
           'Authorization': `Bearer ${token}`
         }
@@ -33,7 +33,7 @@ const WishlistPage = () => {
           name: item.product.name,
           brand: item.product.brand,
           price: parseFloat(item.product.price),
-          image: item.product.images?.[0]?.url || '/images/placeholder.jpg',
+          image: item.product.images?.[0] ? `${import.meta.env.VITE_API_URL?.replace('/api', '') || 'https://elissh.com'}${item.product.images[0]}` : '/images/placeholder.jpg',
           rating: 4.5,
           reviews: 100
         }));
@@ -65,7 +65,7 @@ const WishlistPage = () => {
     try {
       const token = localStorage.getItem('token');
       for (const item of wishlistItems) {
-        await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:/api'}/cart/add`, {
+        await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/cart/add`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -86,7 +86,7 @@ const WishlistPage = () => {
   const handleRemoveFromWishlist = async (productId: number) => {
     try {
       const token = localStorage.getItem('token');
-      const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:/api'}/wishlist/remove/${productId}`, {
+      const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/wishlist/remove/${productId}`, {
         method: 'DELETE',
         headers: {
           'Authorization': `Bearer ${token}`

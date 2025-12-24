@@ -9,6 +9,7 @@ const NewHeroSection = () => {
   const [rightBanner, setRightBanner] = useState(null);
   const [bottomLeftBanner, setBottomLeftBanner] = useState(null);
   const [bottomRightBanner, setBottomRightBanner] = useState(null);
+  const [loading, setLoading] = useState(true);
   const [refreshKey, setRefreshKey] = useState(0);
 
   const getImageUrl = (image) => {
@@ -30,6 +31,7 @@ const NewHeroSection = () => {
   useEffect(() => {
     const loadBanners = async () => {
       try {
+        setLoading(true);
         console.log('🏠 Loading hero section banners...');
         const [hero, left, right, bottomLeft, bottomRight] = await Promise.all([
           bannerAPI.getBanners('hero-slider'),
@@ -53,14 +55,15 @@ const NewHeroSection = () => {
           bottomRight: bottomRightData.length
         });
         
-        setHeroBanner(heroData[0] || fallbackHero);
-        setLeftBanner(leftData[0]);
-        setRightBanner(rightData[0]);
-        setBottomLeftBanner(bottomLeftData[0]);
-        setBottomRightBanner(bottomRightData[0]);
+        setHeroBanner(heroData[0] || null);
+        setLeftBanner(leftData[0] || null);
+        setRightBanner(rightData[0] || null);
+        setBottomLeftBanner(bottomLeftData[0] || null);
+        setBottomRightBanner(bottomRightData[0] || null);
       } catch (error) {
         console.error('Failed to load banners:', error);
-        setHeroBanner(fallbackHero);
+      } finally {
+        setLoading(false);
       }
     };
     
@@ -90,7 +93,15 @@ const NewHeroSection = () => {
     };
   }, [refreshKey]);
 
-  const currentBanner = heroBanner || fallbackHero;
+  const currentBanner = heroBanner;
+
+  if (loading || !currentBanner) {
+    return (
+      <section className="container mx-auto px-4 py-4 lg:py-8">
+        <div className="h-[200px] lg:h-[500px] bg-transparent"></div>
+      </section>
+    );
+  }
 
   return (
     <section className="container mx-auto px-4 py-4 lg:py-8">

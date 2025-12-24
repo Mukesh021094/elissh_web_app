@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { bannerAPI } from '@/lib/api';
+import { getImageUrl } from '@/lib/imageUtils';
 
 interface DynamicBannerProps {
   area: string;
@@ -13,12 +14,7 @@ const DynamicBanner = ({ area, className = '', fallbackImage, aspectRatio = 'asp
   const [banners, setBanners] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  const getImageUrl = (image) => {
-    if (!image) return null;
-    if (image.startsWith('http')) return image;
-    const baseUrl = import.meta.env.VITE_API_URL?.replace('/api', '') || 'https://elissh.com';
-    return `${baseUrl}${image}`;
-  };
+
 
   useEffect(() => {
     const loadBanners = async () => {
@@ -64,26 +60,8 @@ const DynamicBanner = ({ area, className = '', fallbackImage, aspectRatio = 'asp
 
   if (loading) {
     return (
-      <div className={`${className} ${aspectRatio} bg-gray-200 animate-pulse rounded-lg`}>
-        <div className="w-full h-full bg-gradient-to-r from-gray-200 to-gray-300 rounded-lg"></div>
-      </div>
-    );
-  }
-
-  if (!banners.length && fallbackImage) {
-    return (
-      <div className={`${className} ${aspectRatio} relative rounded-lg overflow-hidden cursor-pointer`}>
-        <img 
-          src={fallbackImage} 
-          alt="Banner" 
-          className="w-full h-full object-cover"
-        />
-        <div className="absolute inset-0 flex items-center justify-center">
-          <div className="text-center text-white">
-            <h3 className="text-xl font-bold mb-2">Coming Soon</h3>
-            <p className="text-sm opacity-90">New content will be available here</p>
-          </div>
-        </div>
+      <div className={`${className} ${aspectRatio} bg-transparent`}>
+        {/* Show nothing while loading */}
       </div>
     );
   }
@@ -105,6 +83,10 @@ const DynamicBanner = ({ area, className = '', fallbackImage, aspectRatio = 'asp
           src={getImageUrl(banner.image)}
           alt={banner.heading || 'Banner'} 
           className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+          onError={(e) => {
+            console.error('Banner image failed to load:', banner.image);
+            e.target.src = '/placeholder.svg';
+          }}
         />
         {(banner.heading || banner.subHeading) && (
           <div 
@@ -159,7 +141,7 @@ const UnusedGridLayout = ({ banners, className, aspectRatio, handleBannerClick }
           onClick={() => handleBannerClick(banner)}
         >
           <img 
-            src={`${import.meta.env.VITE_API_URL?.replace('/api', '') || 'https://elissh.com'}${banner.image}`}
+            src={`${import.meta.env.VITE_API_URL?.replace('/api', '') || 'http://localhost:5000'}${banner.image}`}
             alt={banner.heading || 'Banner'} 
             className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
           />

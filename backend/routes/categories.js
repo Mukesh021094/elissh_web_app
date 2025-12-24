@@ -1,6 +1,8 @@
 import express from 'express';
 import Category from '../models/CategoryBasic.js';
+import Product from '../models/Product.js';
 import { protect, authorize } from '../middleware/auth.js';
+import { Sequelize } from 'sequelize';
 
 const router = express.Router();
 
@@ -12,9 +14,25 @@ router.get('/', async (req, res) => {
       order: [['sortOrder', 'ASC'], ['name', 'ASC']]
     });
 
+    // Add product count for each category
+    const categoriesWithCount = await Promise.all(
+      categories.map(async (category) => {
+        const productCount = await Product.count({
+          where: { 
+            categoryId: category.id,
+            isActive: true 
+          }
+        });
+        return {
+          ...category.toJSON(),
+          productCount
+        };
+      })
+    );
+
     res.json({
       success: true,
-      categories
+      categories: categoriesWithCount
     });
   } catch (error) {
     console.error('Categories fetch error:', error);

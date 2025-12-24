@@ -45,6 +45,10 @@ const Product = sequelize.define('Product', {
     type: DataTypes.JSON,
     defaultValue: []
   },
+  videos: {
+    type: DataTypes.JSON,
+    defaultValue: []
+  },
   variants: {
     type: DataTypes.JSON,
     defaultValue: []
